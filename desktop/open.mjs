@@ -38,22 +38,24 @@ function copyToClipboard(text) {
   } catch {}
 }
 
-export async function openWhenReady() {
-  for (let attempt = 0; attempt < 100; attempt++) {
+/** 等本机服务器就绪（端口可能被挪过），返回实际端口 */
+export async function waitForServer(attempts = 100) {
+  for (let attempt = 0; attempt < attempts; attempt++) {
     for (let i = 0; i < RANGE; i++) {
       const port = FIRST_PORT + i;
-      if (await alive(port)) {
-        const url = `http://127.0.0.1:${port}/`;
-        copyToClipboard(url);
-        openBrowser(url);
-        console.log(`\n  ✔ 已在浏览器打开 ${url}   （地址已复制到剪贴板）`);
-        return url;
-      }
+      if (await alive(port)) return port;
     }
     await new Promise((r) => setTimeout(r, 300));
   }
-  console.log("\n  ✘ 服务器没有在 30 秒内就绪，请把上面的报错发我。");
-  return null;
+  return 0;
 }
 
-openWhenReady();
+/** 打开浏览器并把地址塞进剪贴板 */
+export function launched(url, note = "") {
+  copyToClipboard(url);
+  openBrowser(url);
+  console.log(`\n  ✔ 已在浏览器打开 ${url}   （地址已复制到剪贴板）${note ? " " + note : ""}`);
+  return url;
+}
+
+export { copyToClipboard, openBrowser };

@@ -1,7 +1,10 @@
-// 桌面版入口：按顺序做三件事，最后打成单文件 exe
-//   1. env.mjs  —— 定位应用目录、设 GH_SITE/PORT、关人机
-//   2. server/index.mjs —— 起 HTTP + WebSocket 服务（打包时整包进来）
-//   3. open.mjs —— 轮询就绪后自动开浏览器 + 复制地址到剪贴板
+// 桌面版入口（会被 esbuild 打成单文件 exe，再由 SEA 塞进 node.exe）
+//   env.mjs   —— 定位应用目录、设 GH_SITE/PORT、默无人机
+//   boot.mjs  —— 局域网发现 → 起服务（或加入别人）→ 开浏览器
 import "./env.mjs";
-import "../server/index.mjs";
-import "./open.mjs";
+import { boot } from "./boot.mjs";
+
+boot().catch((error) => {
+  console.error("\n启动失败：", error?.stack || error);
+  process.exitCode = 1;
+});

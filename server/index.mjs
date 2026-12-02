@@ -388,6 +388,10 @@ function announce(port) {
   console.log(`${line}\n`);
 }
 
+// 暴露「真正监听在哪个端口」，桌面启动器直接 await 它，不用扫端口
+let resolveListening;
+export const whenListening = new Promise((resolve) => { resolveListening = resolve; });
+
 function listenOn(port, attempt = 0) {
   server.once("error", (error) => {
     if (error && error.code === "EADDRINUSE" && attempt < MAX_PORT_TRIES) {
@@ -398,8 +402,10 @@ function listenOn(port, attempt = 0) {
     process.exitCode = 1;
   });
   server.listen(port, HOST, async () => {
+    const actual = server.address()?.port || port;
     try { await catalog(); } catch (error) { console.error("地图目录加载失败：", error.message); }
-    announce(server.address()?.port || port);
+    announce(actual);
+    resolveListening?.(actual);
   });
 }
 listenOn(PORT);
