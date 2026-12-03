@@ -20,6 +20,22 @@ function lanIP() {
   return "127.0.0.1";
 }
 
+/** 广播地址列表：有限广播 + 每个网卡的定向广播（有些路由器/Windows 只放行后者） */
+function broadcastTargets() {
+  const targets = new Set(["255.255.255.255"]);
+  for (const list of Object.values(networkInterfaces())) {
+    for (const info of list || []) {
+      if (info.family !== "IPv4" || info.internal) continue;
+      const ip = info.address.split(".").map(Number);
+      const mask = String(info.netmask || "").split(".").map(Number);
+      if (ip.length !== 4 || mask.length !== 4 || mask.some((n) => !Number.isFinite(n))) continue;
+      const bc = ip.map((octet, i) => (octet & mask[i]) | (~mask[i] & 255));
+      targets.add(bc.join("."));
+    }
+  }
+  return [...targets];
+}
+
 /** 开始广播自己的服务（每 2 秒一次，进程退出就停） */
 export function startBeacon(port) {
   const socket = dgram.createSocket({ type: "udp4" });
@@ -28,8 +44,11 @@ export function startBeacon(port) {
   try {
     socket.bind(() => {
       try { socket.setBroadcast(true); } catch {}
+      const targets = broadcastTargets();
       const send = () => {
-        try { socket.send(payload, 0, payload.length, DISCOVERY_PORT, "255.255.255.255", () => {}); } catch {}
+        for (const target of targets) {
+          try { socket.send(payload, 0, payload.length, DISCOVERY_PORT, target, () => {}); } catch {}
+        }
       };
       send();
       setInterval(send, 2000).unref?.();
@@ -39,7 +58,7 @@ export function startBeacon(port) {
 }
 
 /** 听 1.6 秒，找一个别人的服务器 */
-export function discover(ms = 1600) {
+export function discover(ms = 2500) {
   return new Promise((resolve) => {
     const socket = dgram.createSocket({ type: "udp4", reuseAddr: true });
     let done = false;

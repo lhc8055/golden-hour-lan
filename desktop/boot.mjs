@@ -11,8 +11,14 @@ export async function boot() {
     const found = await discover();
     if (process.env.GH_DEBUG) console.log(`  · 局域网发现结果: ${found ? found.url : "没有别人（自己开服）"}`);
     if (found) {
-      launched(found.url, "(发现同网络已有服务器，直接加入；想自己当房主请设 GH_HOST=1)");
-      return;
+      // 广播可能是别人残留的，先确认它真的能连上，连不上就自己开服
+      const ok = await fetch(`${found.url}api/health`, { signal: AbortSignal.timeout(2000) })
+        .then((r) => r.ok).catch(() => false);
+      if (ok) {
+        launched(found.url, "(发现同网络已有服务器，直接加入；想自己当房主请设 GH_HOST=1)");
+        return;
+      }
+      console.log("  · 广播里的服务器连不上，改为自己开服。");
     }
   }
 
