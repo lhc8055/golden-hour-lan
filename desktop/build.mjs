@@ -11,6 +11,7 @@ import {
   openSync, closeSync, readSync, writeSync,
 } from "node:fs";
 import { spawnSync } from "node:child_process";
+import { zipDirectory } from "./zip.mjs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -179,11 +180,17 @@ const readme = [
   "   · Windows 拦截了下载的 exe：右键 exe → 属性 → 勾「解除锁定」→ 确定。",
   "   · 杀毒软件把 exe 当可疑文件（它是 Node 打包的自解压程序）：加白名单后重试。",
   "",
+  "【解压时提示文件损坏 / 名字乱码】",
+  "· 先确认下载完整：重下一次，文件大小应该是 70～72 MB。",
+  "· 用 7-Zip 或 WinRAR 解压（Windows 自带解压对超大文件偶尔抽风）。",
+  "· 这个包的文件名是 UTF-8 编码的，系统版本太老（Win7 及以前）可能显示乱码，换 7-Zip 就正常。",
+  "",
   "【目录】",
   "  启动游戏.exe        服务端 + 启动器（单文件，内置 Node 22 运行时）",
   "  启动游戏(看日志).bat 双击没反应时用它，错误会留在窗口里",
   "  环境自检.bat        检查解压是否完整、端口占用、运行环境",
-  "  备用(主程序不工作时用)\\  主程序被拦时的兜底方案，双击里面的「启动(备用).cmd」",
+  "  （可选）备用启动包.zip  解压到同一个目录会多出「备用(主程序不工作时用)」，",
+  "                          主程序被杀软拦掉时用里面的「启动(备用).cmd」",
   "  site/          游戏前端（74 MB，三张地图都在里面，别删）",
   "  说明.txt       就是本文件",
   "",
@@ -229,8 +236,9 @@ writeFileSync(join(stage, "环境自检.bat"),
   ].join("\r\n"), "utf8");
 
 // 备用启动：一模一样的功能，但完全绕开 SEA 注入。
-// 主 exe 在某些机器上被杀软/系统拦掉时，用这份「裸 Node + bundle」一定跑得起来。
-const fallbackDir = join(stage, "备用(主程序不工作时用)");
+// 单独打成一个包（不然主包 100MB+，下载容易断、解压容易报损坏）。
+const fallbackStage = join(DIST, "_fallback", APP_NAME, "备用(主程序不工作时用)");
+const fallbackDir = fallbackStage;
 mkdirSync(fallbackDir, { recursive: true });
 copyFileSync(nodeWin, join(fallbackDir, "node.exe"));
 copyFileSync(bundlePath, join(fallbackDir, "main.cjs"));
@@ -256,11 +264,19 @@ run(process.platform === "win32" ? "cmd" : "cp", process.platform === "win32"
   ? ["/c", "xcopy", "/E", "/I", "/Q", "/Y", join(ROOT, "site"), join(stage, "site")]
   : ["-r", join(ROOT, "site"), join(stage, "site")]);
 
-console.log("⑤ 压缩 zip …");
-const zipName = `${APP_NAME}-win64.zip`;
-const zipPath = join(DIST, zipName);
+console.log("⑤ 压缩 zip …（自写写入器，强制 UTF-8 文件名标志）");
+const zipPath = join(DIST, `${APP_NAME}-win64.zip`);
 if (existsSync(zipPath)) rmSync(zipPath);
-run("zip", ["-r", "-q", "-6", "-X", zipName, APP_NAME], { cwd: DIST });
-const zipBytes = statSync(zipPath).size;
-console.log(`\n✅ 完成：${zipPath}`);
-console.log(`   压缩包 ${(zipBytes / 1048576).toFixed(1)} MB · exe ${(statSync(join(stage, EXE_NAME)).size / 1048576).toFixed(1)} MB`);
+const main = zipDirectory(stage, zipPath, { rootName: APP_NAME });
+const fbZip = join(DIST, `${APP_NAME}-备用启动包.zip`);
+if (existsSync(fbZip)) rmSync(fbZip);
+const fb = zipDirectory(join(DIST, "_fallback"), fbZip, { rootName: "" });
+rmSync(join(DIST, "_fallback"), { recursive: true, force: true });
+
+const mb = (n) => (n / 1048576).toFixed(1) + " MB";
+console.log(`\n✅ 完成`);
+console.log(`   主包     ${zipPath}`);
+console.log(`            ${mb(main.bytes)} · ${main.files} 项 · exe ${mb(statSync(join(stage, EXE_NAME)).size)}`);
+console.log(`   备用包   ${fbZip}`);
+console.log(`            ${mb(fb.bytes)} · ${fb.files} 项`);
+console.log(`\n   两个包都不含 >100MB 的单文件，文件名带 UTF-8 标志，7-Zip / WinRAR / 资源管理器都能正常解`);

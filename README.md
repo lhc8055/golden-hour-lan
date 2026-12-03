@@ -381,7 +381,17 @@ node tools/browser-smoke.mjs https://一.fun/0/
 
 ## 十二、Windows 桌面包（一个 exe 点开就玩）
 
-产物：**`dist/黄金时刻-win64.zip`（71.7 MB）**
+产物是两个包（都 < 75 MB，都带 UTF-8 文件名标志，7-Zip / WinRAR / 资源管理器都能正常解）：
+
+| 包 | 大小 | 内容 |
+|---|---|---|
+| `dist/黄金时刻-win64.zip` | **73 MB** | 主包：`启动游戏.exe` + `site/` + 两个排障 bat + 说明 |
+| `dist/黄金时刻-备用启动包.zip` | 32 MB | 可选：解压到同一个目录，多出 `备用(主程序不工作时用)`（裸 node.exe + bundle）|
+
+> 之前那版 102 MB 的大包已废弃：单文件太大容易下载不全、Windows 自带解压会报「文件损坏」，
+> 而且 Info-ZIP 没给中文名打 UTF-8 标志（bit 11），资源管理器会按 GBK 解码搞出乱码名字。
+> 现在用自写的 ZIP 写入器（`desktop/zip.mjs`）打包，强制 `0x0800` 标志，并拆成两个小包。
+> 校验和见 `dist/SHA256SUMS.txt`。
 
 ```
 黄金时刻/
