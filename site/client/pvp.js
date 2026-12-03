@@ -125,7 +125,7 @@ const page = menus._page(
         <label class="row online-field"><span>模式</span><select id="online-mode-select" aria-label="选择模式"><option value="tdm">团队死斗</option></select></label>
         <label class="row online-field" id="online-coop-difficulty" hidden><span>难度</span><select id="online-coop-select" aria-label="僵尸难度"><option value="recruit">新兵 · 适合初次探索</option><option value="normal" selected>普通 · 标准尸潮</option><option value="veteran">老兵 · 高压围攻</option></select></label>
         <button class="nv primary" id="online-quick" data-nav data-act="online-quick"><b>快速加入</b><em>立即进入战场 ›</em></button>
-        <p class="online-connect-hint">优先加入所选地图的公开对局，没空位就自动补齐人机开战。</p>
+        <p class="online-connect-hint">优先加入所选地图的公开对局；房间里只有真人，没空位就自己开一间。</p>
         <button class="nv" id="online-create" data-nav data-act="online-create"><b>创建房间</b><em>编队准备 · 房主开战 ›</em></button>
       </div>
       <div id="online-room" hidden>
@@ -134,7 +134,7 @@ const page = menus._page(
       </div>
       <button class="nv" data-nav data-act="online-gunsmith"><b>枪匠</b><em id="online-loadout">使用当前装备 ›</em></button>
       <button class="nv" id="online-leave" data-nav data-act="online-leave" hidden><b>退出房间</b><em>返回主菜单</em></button>
-      <p id="online-status" role="status">快速加入或在大厅选择房间，空位自动补齐人机。</p>
+      <p id="online-status" role="status">快速加入或在大厅选择房间；房间里只有真人，进来一个多一个。</p>
       <p id="online-error" role="alert" hidden></p>
     </div>
     <div class="online-squad">
@@ -185,10 +185,10 @@ function syncOnlineModeRules() {
   const coop = $('online-mode-select').value === 'zombie-coop';
   visible('online-coop-difficulty', coop);
   $('online-connect').classList.toggle('coop-connect', coop);
-  if (!room) status(coop ? '选择难度，创建房间或快速开始行动。' : '快速加入或在大厅选择房间，空位自动补齐人机。');
+  if (!room) status(coop ? '选择难度，创建房间或快速开始行动。' : '快速加入或在大厅选择房间；房间里只有真人，进来一个多一个。');
   page.querySelector('.online-connect-hint').textContent = coop
     ? '最多四人合作。对局中加入可先观战，在下一轮整备入场。'
-    : '优先加入所选地图的公开对局，没空位就自动补齐人机开战。';
+    : '优先加入所选地图的公开对局；房间里只有真人，没空位就自己开一间。';
   setJoinBusy();
 }
 $('online-mode-select').addEventListener('change', syncOnlineModeRules);
@@ -877,7 +877,7 @@ function renderRoom() {
   if (!room) {
     label("online-section", "公共房间大厅");
     label("online-members", "房间规则");
-    status($("online-mode-select").value === "zombie-coop" ? "选择难度，创建房间或快速开始行动。" : "快速加入或在大厅选择房间，空位自动补齐人机。");
+    status($("online-mode-select").value === "zombie-coop" ? "选择难度，创建房间或快速开始行动。" : "快速加入或在大厅选择房间；房间里只有真人，进来一个多一个。");
     return;
   }
   const me = current(),

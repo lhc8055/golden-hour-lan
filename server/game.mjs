@@ -168,6 +168,7 @@ export class Room {
     this.mapId = mapId;
     this.mapVersion = mapData.version;
     this.mapName = mapData.payload.name;
+    this.clientScene = mapData.payload.clientScene || "gltf";
     this.modeId = modeId;
     this.modeName = "团队死斗";
     this.difficulty = DIFFICULTY[difficulty] ? difficulty : "regular";
@@ -335,6 +336,7 @@ export class Room {
       mapId: this.mapId,
       mapVersion: this.mapVersion,
       mapName: this.mapName,
+      clientScene: this.clientScene,
       modeId: this.modeId,
       modeName: this.modeName,
       modeAdapter: "teams",
