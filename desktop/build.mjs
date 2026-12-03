@@ -145,6 +145,13 @@ const readme = [
   "落日时刻 GOLDEN HOUR · 局域网对战版（Windows 64 位）",
   "==================================================",
   "",
+  "【解压顺序（重要）】",
+  "1. 先解压「黄金时刻-1-主程序.zip」，得到文件夹 黄金时刻\\",
+  "2. 再把「黄金时刻-2-游戏资源.zip」解压到同一个文件夹里（也就是解压到 黄金时刻\\），",
+  "   系统问「是否合并/替换」时选「是」。",
+  "3. 合并完成后，黄金时刻\\ 里应该是：启动游戏.exe + site\\ + 说明.txt + 两个 bat。",
+  "   （只解压了 1 没有 2 的话，双击会提示找不到 site 资源。）",
+  "",
   "【最简单的玩法：一个人开服，其他人只用浏览器】",
   "1. 找一台电脑解压，双击「启动游戏.exe」。",
   "2. 弹出一个黑窗口，里面有一行：局域网 http://192.168.x.x:8090/",
@@ -181,7 +188,7 @@ const readme = [
   "   · 杀毒软件把 exe 当可疑文件（它是 Node 打包的自解压程序）：加白名单后重试。",
   "",
   "【解压时提示文件损坏 / 名字乱码】",
-  "· 先确认下载完整：重下一次，文件大小应该是 70～72 MB。",
+  "· 先确认下载完整：1-主程序 约 31.5 MB，2-游戏资源 约 41.6 MB，大小对不上就是没下完。",
   "· 用 7-Zip 或 WinRAR 解压（Windows 自带解压对超大文件偶尔抽风）。",
   "· 这个包的文件名是 UTF-8 编码的，系统版本太老（Win7 及以前）可能显示乱码，换 7-Zip 就正常。",
   "",
@@ -265,18 +272,52 @@ run(process.platform === "win32" ? "cmd" : "cp", process.platform === "win32"
   : ["-r", join(ROOT, "site"), join(stage, "site")]);
 
 console.log("⑤ 压缩 zip …（自写写入器，强制 UTF-8 文件名标志）");
-const zipPath = join(DIST, `${APP_NAME}-win64.zip`);
-if (existsSync(zipPath)) rmSync(zipPath);
-const main = zipDirectory(stage, zipPath, { rootName: APP_NAME });
-const fbZip = join(DIST, `${APP_NAME}-备用启动包.zip`);
-if (existsSync(fbZip)) rmSync(fbZip);
-const fb = zipDirectory(join(DIST, "_fallback"), fbZip, { rootName: "" });
-rmSync(join(DIST, "_fallback"), { recursive: true, force: true });
-
 const mb = (n) => (n / 1048576).toFixed(1) + " MB";
+const results = [];
+
+// 拆成两个小包：主程序（exe）一个、游戏资源（site）一个。
+// 单包 73MB 在部分下载通道会截断，解压就报「文件损坏」；拆开后每包都 < 45MB。
+const stageExe = join(DIST, "_part1", APP_NAME);
+const stageSite = join(DIST, "_part2", APP_NAME);
+mkdirSync(stageExe, { recursive: true });
+mkdirSync(stageSite, { recursive: true });
+copyFileSync(join(stage, EXE_NAME), join(stageExe, EXE_NAME));
+for (const extra of ["说明.txt", "启动游戏(看日志).bat", "环境自检.bat"]) {
+  if (existsSync(join(stage, extra))) copyFileSync(join(stage, extra), join(stageExe, extra));
+}
+run(process.platform === "win32" ? "cmd" : "cp", process.platform === "win32"
+  ? ["/c", "xcopy", "/E", "/I", "/Q", "/Y", join(stage, "site"), join(stageSite, "site")]
+  : ["-r", join(stage, "site"), join(stageSite, "site")]);
+
+const parts = [
+  [`${APP_NAME}-1-主程序.zip`, join(DIST, "_part1")],
+  [`${APP_NAME}-2-游戏资源.zip`, join(DIST, "_part2")],
+];
+for (const [name, dir] of parts) {
+  const out = join(DIST, name);
+  if (existsSync(out)) rmSync(out);
+  const r = zipDirectory(dir, out, { rootName: "" });
+  results.push({ name, out, ...r });
+  rmSync(dir, { recursive: true, force: true });
+}
+
+// 备用启动包（可选）
+const fbZip = join(DIST, `${APP_NAME}-3-备用启动.zip`);
+if (existsSync(fbZip)) rmSync(fbZip);
+const fbRoot = join(DIST, "_fallback");
+const fb = zipDirectory(fbRoot, fbZip, { rootName: "" });
+rmSync(fbRoot, { recursive: true, force: true });
+results.push({ name: `${APP_NAME}-3-备用启动.zip`, out: fbZip, ...fb });
+
+// 也有人想一次下一个整包
+if (args.has("--one-zip")) {
+  const whole = join(DIST, `${APP_NAME}-整合包.zip`);
+  if (existsSync(whole)) rmSync(whole);
+  const r = zipDirectory(stage, whole, { rootName: APP_NAME, level: 9 });
+  results.push({ name: `${APP_NAME}-整合包.zip`, out: whole, ...r });
+}
+
 console.log(`\n✅ 完成`);
-console.log(`   主包     ${zipPath}`);
-console.log(`            ${mb(main.bytes)} · ${main.files} 项 · exe ${mb(statSync(join(stage, EXE_NAME)).size)}`);
-console.log(`   备用包   ${fbZip}`);
-console.log(`            ${mb(fb.bytes)} · ${fb.files} 项`);
-console.log(`\n   两个包都不含 >100MB 的单文件，文件名带 UTF-8 标志，7-Zip / WinRAR / 资源管理器都能正常解`);
+for (const r of results) console.log(`   ${mb(r.bytes).padStart(8)}  ${r.name}  (${r.files} 项)`);
+console.log(`\n   ← 先解压 1，再把 2 解压到同一个文件夹（提示合并选「是」）`);
+console.log(`   每个包都 < 45 MB、文件名带 UTF-8 标志，7-Zip / WinRAR / 资源管理器都能正常解`);
